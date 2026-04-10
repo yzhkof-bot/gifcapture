@@ -1,5 +1,5 @@
 /**
- * E2E test - GIF recording flow
+ * E2E test - recording flow now writes MP4 first.
  * Run via: npx electron test/e2e-gif.js
  */
 const path = require('path');
@@ -36,9 +36,9 @@ async function runE2E() {
     log('  ✓ Device detection OK');
   }
 
-  // Step 2: Record a short GIF (2 seconds of a small region)
-  log('\nStep 2: Recording 2-second GIF...');
-  const outputPath = path.join(OUTPUT_DIR, 'test-recording.gif');
+  // Step 2: Record a short MP4 (2 seconds of a small region)
+  log('\nStep 2: Recording 2-second MP4...');
+  const outputPath = path.join(OUTPUT_DIR, 'test-recording.mp4');
   const region = { x: 0, y: 0, width: 200, height: 150 };
 
   try {
@@ -63,40 +63,38 @@ async function runE2E() {
     const savedPath = await recorder.stopRecording();
     log(`  Recording stopped. Output: ${savedPath}`);
 
-    // Verify GIF file
+    // Verify MP4 file
     await new Promise(r => setTimeout(r, 500)); // Wait for file flush
 
     if (fs.existsSync(savedPath)) {
       const size = fs.statSync(savedPath).size;
-      log(`  GIF file size: ${(size / 1024).toFixed(1)}KB`);
+      log(`  MP4 file size: ${(size / 1024).toFixed(1)}KB`);
 
-      // Check GIF magic bytes
-      const header = Buffer.alloc(6);
+      // Check MP4 header contains an ftyp box near the start.
+      const header = Buffer.alloc(32);
       const fd = fs.openSync(savedPath, 'r');
-      fs.readSync(fd, header, 0, 6, 0);
+      fs.readSync(fd, header, 0, 32, 0);
       fs.closeSync(fd);
 
-      const magic = header.toString('ascii', 0, 3);
-      const version = header.toString('ascii', 3, 6);
+      const headerText = header.toString('ascii');
 
-      if (magic === 'GIF') {
-        log(`  GIF format: ${magic}${version}`);
-        log('  ✓ Valid GIF file');
+      if (headerText.includes('ftyp')) {
+        log('  ✓ Valid MP4 file');
       } else {
-        logErr(`Not a valid GIF file. Magic: ${header.toString('hex')}`);
+        logErr(`Not a valid MP4 file. Header: ${header.toString('hex')}`);
       }
 
       if (size < 100) {
-        logErr(`GIF file too small (${size} bytes), likely empty or broken`);
+        logErr(`MP4 file too small (${size} bytes), likely empty or broken`);
       } else {
-        log('  ✓ GIF has content');
+        log('  ✓ MP4 has content');
       }
     } else {
-      logErr(`GIF file not found at ${savedPath}`);
+      logErr(`MP4 file not found at ${savedPath}`);
     }
 
   } catch (err) {
-    logErr(`GIF recording failed: ${err.message}\n${err.stack}`);
+    logErr(`Recording failed: ${err.message}\n${err.stack}`);
   }
 
   // Step 3: Test recorder state after stop

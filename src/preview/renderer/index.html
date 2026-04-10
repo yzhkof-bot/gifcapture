@@ -21,83 +21,313 @@
     justify-content: center;
     padding: 16px;
     overflow: hidden;
+    position: relative;
   }
-  .preview-area img {
+  .preview-area video {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
     border-radius: 4px;
     box-shadow: 0 2px 12px rgba(0,0,0,0.4);
   }
-  .toolbar {
-    display: flex;
+  .loading-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
     align-items: center;
-    justify-content: space-between;
-    padding: 12px 20px;
+    justify-content: center;
+    font-size: 14px;
+    color: #ccc;
+  }
+  .loading-overlay.active { display: flex; }
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: stretch;
+    padding: 12px 16px;
     background: #252525;
     border-top: 1px solid #333;
+    gap: 12px;
   }
-  .info {
-    font-size: 13px;
-    color: #999;
-  }
-  .buttons {
+  .summary {
     display: flex;
-    gap: 10px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
   }
+  .summary-label, .group-label {
+    font-size: 11px;
+    color: #7f7f7f;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .summary-value {
+    font-size: 13px;
+    color: #d4d4d4;
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    min-width: 220px;
+    padding: 10px 12px;
+    background: #1f1f1f;
+    border: 1px solid #333;
+    border-radius: 8px;
+  }
+  .group-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 20px;
+  }
+  .group-meta {
+    font-size: 13px;
+    color: #c8c8c8;
+    flex: 1;
+    min-width: 0;
+  }
+  .group-meta.muted {
+    color: #8a8a8a;
+  }
+  .quality-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  select {
+    background: #333;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+  }
+  select:hover { border-color: #777; }
   .btn {
-    padding: 8px 20px;
+    padding: 7px 16px;
     border: none;
     border-radius: 6px;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     cursor: pointer;
     transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
   .btn-cancel {
     background: #444;
     color: #ccc;
   }
-  .btn-cancel:hover { background: #555; }
+  .btn-cancel:hover:not(:disabled) { background: #555; }
+  .btn-video {
+    background: #059669;
+    color: #fff;
+  }
+  .btn-video:hover:not(:disabled) { background: #10b981; }
   .btn-save {
     background: #2563eb;
     color: #fff;
   }
-  .btn-save:hover { background: #3b82f6; }
+  .btn-save:hover:not(:disabled) { background: #3b82f6; }
 </style>
 </head>
 <body>
   <div class="preview-area">
-    <img id="gif-preview" />
+    <video id="video-preview" autoplay loop muted playsinline></video>
+    <div class="loading-overlay" id="loading">Processing...</div>
   </div>
   <div class="toolbar">
-    <span class="info" id="info"></span>
-    <div class="buttons">
+    <div class="summary">
+      <span class="summary-label">Preview</span>
+      <span class="summary-value" id="preview-summary"></span>
+    </div>
+    <div class="group">
+      <span class="group-label">GIF</span>
+      <div class="group-row">
+        <span class="group-meta" id="gif-info"></span>
+      </div>
+      <div class="group-row quality-wrap">
+      <span class="group-meta muted">GIF Scale</span>
+        <select id="quality-select">
+          <option value="1">Original</option>
+          <option value="0.75">75%</option>
+          <option value="0.5">50%</option>
+          <option value="0.25">25%</option>
+        </select>
+        <button class="btn btn-save" id="btn-save">Save GIF</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="group-label">Video</span>
+      <div class="group-row">
+        <span class="group-meta" id="video-info"></span>
+      </div>
+      <div class="group-row">
+        <button class="btn btn-video" id="btn-video">Save MP4</button>
+        <div style="flex:1"></div>
+      </div>
+    </div>
+    <div>
       <button class="btn btn-cancel" id="btn-cancel">Cancel</button>
-      <button class="btn btn-save" id="btn-save">Save</button>
     </div>
   </div>
   <script>
-    const img = document.getElementById('gif-preview');
-    const info = document.getElementById('info');
+    const video = document.getElementById('video-preview');
+    const previewSummary = document.getElementById('preview-summary');
+    const gifInfo = document.getElementById('gif-info');
+    const videoInfo = document.getElementById('video-info');
+    const loading = document.getElementById('loading');
+    const qualitySelect = document.getElementById('quality-select');
     const btnSave = document.getElementById('btn-save');
+    const btnVideo = document.getElementById('btn-video');
     const btnCancel = document.getElementById('btn-cancel');
 
-    window.gifpreview.onPreviewData((data) => {
-      img.src = data.dataUrl;
-      const sizeKB = (data.fileSize / 1024).toFixed(1);
-      info.textContent = `${data.frames} frames \u00b7 ${sizeKB} KB`;
+    let previewData = null;
+    let gifEstimating = false;
+    let activeOperation = null;
+
+    function formatBytes(bytes) {
+      var sizeKB = bytes / 1024;
+      return sizeKB >= 1024
+        ? (sizeKB / 1024).toFixed(1) + ' MB'
+        : sizeKB.toFixed(1) + ' KB';
+    }
+
+    function scaleLabel(scale) {
+      return scale >= 1 ? 'Original' : Math.round(scale * 100) + '%';
+    }
+
+    function updateSummary(data) {
+      if (!data) return;
+      const parts = [];
+      if (video.videoWidth && video.videoHeight) {
+        parts.push(video.videoWidth + 'x' + video.videoHeight);
+      }
+      if (video.duration && isFinite(video.duration)) {
+        parts.push(video.duration.toFixed(1) + 's');
+      }
+      previewSummary.textContent = parts.join(' \u00b7 ');
+    }
+
+    function updateGifInfo(data) {
+      if (!data) return;
+
+      if (data.error && data.errorTarget === 'gif') {
+        gifInfo.textContent = data.error;
+        return;
+      }
+
+      if (data.estimatingGif) {
+        gifInfo.textContent = 'Estimating GIF at ' + scaleLabel(data.exportScale) + '...';
+        return;
+      }
+
+      const parts = [];
+      if (data.estimatedGifWidth && data.estimatedGifHeight) {
+        parts.push(data.estimatedGifWidth + 'x' + data.estimatedGifHeight);
+      }
+      if (data.estimatedGifFrames) {
+        parts.push(data.estimatedGifFrames + ' frames');
+      }
+      if (typeof data.estimatedGifSize === 'number') {
+        parts.push(formatBytes(data.estimatedGifSize));
+      }
+      parts.push(scaleLabel(data.exportScale));
+      gifInfo.textContent = parts.join(' \u00b7 ');
+    }
+
+    function updateVideoInfo(data) {
+      if (!data) return;
+      if (data.error && data.errorTarget === 'video') {
+        videoInfo.textContent = data.error;
+        return;
+      }
+      videoInfo.textContent = 'Original MP4 \u00b7 ' + formatBytes(data.videoSize);
+    }
+
+    function syncControls() {
+      var locked = activeOperation !== null;
+      loading.classList.toggle('active', locked);
+      btnSave.disabled = locked || gifEstimating;
+      qualitySelect.disabled = locked || gifEstimating;
+      btnVideo.disabled = locked;
+      btnCancel.disabled = locked;
+    }
+
+    window.gifpreview.onPreviewData(function(data) {
+      previewData = data;
+      gifEstimating = !!data.estimatingGif;
+      video.src = data.mediaUrl;
+      video.currentTime = 0;
+      video.play().catch(function() {});
+      updateSummary(data);
+      updateGifInfo(data);
+      updateVideoInfo(data);
+      syncControls();
     });
 
-    btnSave.addEventListener('click', () => {
-      window.gifpreview.save();
+    window.gifpreview.onQualityResult(function(data) {
+      gifEstimating = !!data.estimatingGif;
+      previewData = Object.assign({}, previewData, data);
+      if (data.error) {
+        activeOperation = null;
+      }
+      updateSummary(previewData);
+      updateGifInfo(previewData);
+      updateVideoInfo(previewData);
+      syncControls();
     });
 
-    btnCancel.addEventListener('click', () => {
+    video.addEventListener('loadedmetadata', function() {
+      updateSummary(previewData);
+    });
+
+    qualitySelect.addEventListener('change', function() {
+      var scale = parseFloat(qualitySelect.value);
+      gifEstimating = true;
+      previewData = Object.assign({}, previewData || {}, {
+        exportScale: scale,
+        estimatingGif: true,
+        error: null,
+        errorTarget: null
+      });
+      updateGifInfo(previewData);
+      syncControls();
+      window.gifpreview.changeQuality(scale);
+    });
+
+    btnSave.addEventListener('click', function() {
+      if (activeOperation === null && !gifEstimating) {
+        activeOperation = 'gif';
+        loading.textContent = 'Exporting GIF...';
+        syncControls();
+        window.gifpreview.save();
+      }
+    });
+
+    btnVideo.addEventListener('click', function() {
+      if (activeOperation === null) {
+        activeOperation = 'video';
+        loading.textContent = 'Saving MP4...';
+        syncControls();
+        window.gifpreview.saveVideo();
+      }
+    });
+
+    btnCancel.addEventListener('click', function() {
       window.gifpreview.cancel();
     });
 
-    document.addEventListener('keydown', (e) => {
+    document.addEventListener('keydown', function(e) {
+      if (activeOperation !== null || gifEstimating) return;
       if (e.key === 'Enter') window.gifpreview.save();
       if (e.key === 'Escape') window.gifpreview.cancel();
     });

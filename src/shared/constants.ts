@@ -8,7 +8,10 @@ export const IPC_CHANNELS = {
   ANNOTATION_DATA: 'annotation:data',
   GIF_PREVIEW_DATA: 'gif-preview:data',
   GIF_PREVIEW_SAVE: 'gif-preview:save',
+  GIF_PREVIEW_SAVE_VIDEO: 'gif-preview:save-video',
   GIF_PREVIEW_CANCEL: 'gif-preview:cancel',
+  GIF_PREVIEW_QUALITY: 'gif-preview:quality',
+  GIF_PREVIEW_QUALITY_RESULT: 'gif-preview:quality-result',
 } as const;
 
 export const DEFAULT_CONFIG = {

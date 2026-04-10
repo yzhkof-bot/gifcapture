@@ -10,7 +10,7 @@ import { createOverlayWindows } from '../overlay/main';
 import { GifRecorder } from './capture/gif-recorder';
 import { applyAnnotations } from './annotation/renderer';
 import { copyImageToClipboard, copyGifToClipboard } from './output/clipboard';
-import { getOutputPath } from './output/filesystem';
+import { getOutputPath, getTempRecordingPath } from './output/filesystem';
 import { showGifPreview } from '../preview/main';
 import type { CaptureMode, CaptureResult, MonitorInfo } from '../shared/types';
 
@@ -125,7 +125,7 @@ export class GifCaptureApp {
     result: CaptureResult,
     monitors: MonitorInfo[]
   ): Promise<void> {
-    const outputPath = getOutputPath('gif', this.config.output.directory);
+    const outputPath = getTempRecordingPath('mp4');
 
     // Find screen index (position in the monitors array)
     const screenIndex = monitors.findIndex((m) => m.id === result.monitorId);
@@ -153,27 +153,29 @@ export class GifCaptureApp {
   }
 
   private async stopGifRecording(): Promise<void> {
-    const outputPath = await this.gifRecorder.stopRecording();
+    const tempVideoPath = await this.gifRecorder.stopRecording();
     updateTrayMenu(false);
 
-    const result = await showGifPreview(outputPath);
+    const gifOutputPath = getOutputPath('gif', this.config.output.directory);
+    const result = await showGifPreview(tempVideoPath, {
+      gifOutputPath,
+      fps: this.config.gif.fps,
+      quality: this.config.gif.quality,
+    });
 
-    if (result.saved) {
+    if (result.action === 'save-gif') {
       if (this.config.output.copyToClipboard) {
-        copyGifToClipboard(outputPath);
+        copyGifToClipboard(result.outputPath);
       }
-
       new Notification({
         title: 'GIF Saved',
-        body: outputPath,
+        body: result.outputPath,
       }).show();
-    } else {
-      // User cancelled — delete the temp file
-      try {
-        fs.unlinkSync(outputPath);
-      } catch {
-        // ignore
-      }
+    } else if (result.action === 'save-video') {
+      new Notification({
+        title: 'Video Saved',
+        body: result.outputPath,
+      }).show();
     }
   }
 
