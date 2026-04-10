@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { clipboard, nativeImage, Notification } from 'electron';
 import { execSync } from 'child_process';
@@ -12,38 +13,37 @@ export function copyGifToClipboard(gifPath: string): void {
   const absPath = path.resolve(gifPath);
 
   if (process.platform === 'darwin') {
-    // macOS: use osascript to set the clipboard to the GIF file
-    // This preserves the GIF format so pasting into apps keeps animation
-    const script = `set the clipboard to (read (POSIX file "${absPath}") as GIF picture)`;
+    // macOS: select file in Finder, then Cmd+C via System Events
+    // This produces the exact same clipboard as a manual Finder copy
+    const script = [
+      `tell application "Finder"`,
+      `  activate`,
+      `  select (POSIX file "${absPath}" as alias)`,
+      `  delay 0.3`,
+      `end tell`,
+      `tell application "System Events"`,
+      `  keystroke "c" using command down`,
+      `end tell`,
+      `delay 0.3`,
+    ].join('\n');
+    const tmpScript = path.join(os.tmpdir(), 'gifcapture-clipboard.scpt');
     try {
-      execSync(`osascript -e '${script}'`);
+      fs.writeFileSync(tmpScript, script);
+      execSync(`osascript "${tmpScript}"`, { timeout: 8000 });
+      fs.unlinkSync(tmpScript);
     } catch {
-      // Fallback: copy as file reference
-      copyFileToClipboardMac(absPath);
+      try { fs.unlinkSync(tmpScript); } catch {}
+      clipboard.writeText(absPath);
     }
   } else {
     // Windows: copy file to clipboard via PowerShell
     try {
-      const ps = `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::SetFileDropList([System.Collections.Specialized.StringCollection]@("${absPath.replace(/\\/g, '\\\\')}"))`;
+      const escaped = absPath.replace(/'/g, "''");
+      const ps = `Add-Type -AssemblyName System.Windows.Forms; $c = New-Object System.Collections.Specialized.StringCollection; $c.Add('${escaped}'); [System.Windows.Forms.Clipboard]::SetFileDropList($c)`;
       execSync(`powershell -command "${ps}"`);
     } catch {
       clipboard.writeText(absPath);
     }
-  }
-}
-
-function copyFileToClipboardMac(absPath: string): void {
-  const script = `
-    use framework "AppKit"
-    set pb to current application's NSPasteboard's generalPasteboard()
-    pb's clearContents()
-    set fileURL to current application's |NSURL|'s fileURLWithPath:"${absPath}"
-    pb's writeObjects:{fileURL}
-  `;
-  try {
-    execSync(`osascript -e '${script}'`);
-  } catch {
-    clipboard.writeText(absPath);
   }
 }
 

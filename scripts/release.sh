@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# release.sh - GifCapture Release Script
+# release.sh - GifCapture Local Release Script
 #
 # Usage:
 #   ./scripts/release.sh [patch|minor|major|x.y.z]
@@ -12,7 +12,6 @@
 #   ./scripts/release.sh 2.0.0       # -> 2.0.0
 #
 # Options (via environment variables):
-#   SKIP_GIT_CHECK=1    Skip git working tree check
 #   SKIP_BUILD=1        Skip the build step (use existing dist/)
 #   DRY_RUN=1           Print actions without executing
 #   PLATFORM=mac|win    Build for a specific platform only (default: current)
@@ -55,32 +54,12 @@ PROJECT_ROOT=$(pwd)
 info "Project root: $PROJECT_ROOT"
 
 # Check required tools
-for cmd in node npm git; do
+for cmd in node npm; do
   if ! command -v "$cmd" &>/dev/null; then
     error "$cmd is not installed. Please install it first."
     exit 1
   fi
 done
-
-# Check git state
-if [[ "${SKIP_GIT_CHECK:-0}" != "1" ]]; then
-  if [[ -n "$(git status --porcelain)" ]]; then
-    error "Working tree is not clean. Commit or stash changes first."
-    echo ""
-    git status --short
-    exit 1
-  fi
-
-  BRANCH=$(git branch --show-current)
-  if [[ "$BRANCH" != "main" && "$BRANCH" != "master" ]]; then
-    warn "Current branch is '$BRANCH', not main/master."
-    read -rp "Continue anyway? [y/N] " confirm
-    if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
-      info "Aborted."
-      exit 0
-    fi
-  fi
-fi
 
 # ──────────────────────────────────────────────
 # Determine version
@@ -177,40 +156,22 @@ esac
 success "Distribution packaged"
 
 # ──────────────────────────────────────────────
-# Step 4: Git commit & tag
-# ──────────────────────────────────────────────
-TAG="v$NEW_VERSION"
-info "Creating git commit and tag $TAG..."
-
-run git add package.json package-lock.json
-run git commit -m "release: v$NEW_VERSION"
-run git tag -a "$TAG" -m "Release $TAG"
-
-success "Git tag $TAG created"
-
-# ──────────────────────────────────────────────
-# Step 5: Summary
+# Step 4: Summary
 # ──────────────────────────────────────────────
 echo ""
 echo "============================================"
-success "Release v$NEW_VERSION is ready!"
+success "Release v$NEW_VERSION built!"
 echo "============================================"
 echo ""
 info "Artifacts are in: ${PROJECT_ROOT}/release/"
-echo ""
 
 # List release artifacts
 if [[ -d "$PROJECT_ROOT/release" ]]; then
   info "Release files:"
-  find "$PROJECT_ROOT/release" -maxdepth 1 \( -name "*.dmg" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.zip" \) -exec echo "  - {}" \;
+  find "$PROJECT_ROOT/release" -maxdepth 2 \( \
+    -name "*.dmg" -o -name "*.exe" -o -name "*.AppImage" \
+    -o -name "*.zip" -o -name "*.deb" -o -name "*.rpm" \
+    -o -name "*.snap" -o -name "*.msi" \
+  \) -exec echo "  - {}" \;
 fi
-
-echo ""
-info "Next steps:"
-echo "  1. Test the built artifact locally"
-echo "  2. Push commit and tag:"
-echo "       git push origin $BRANCH"
-echo "       git push origin $TAG"
-echo "  3. Create GitHub Release (optional):"
-echo "       gh release create $TAG release/*.dmg release/*.exe --title \"$TAG\" --generate-notes"
 echo ""

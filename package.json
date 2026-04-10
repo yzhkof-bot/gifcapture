@@ -1,6 +1,6 @@
 {
   "name": "gifcapture",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Cross-platform screenshot and GIF capture tool",
   "main": "dist/main/index.js",
   "scripts": {
