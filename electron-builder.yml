@@ -1,0 +1,23 @@
+appId: com.gifcapture.app
+productName: GifCapture
+directories:
+  output: release
+  buildResources: assets
+
+mac:
+  category: public.app-category.utilities
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  extendInfo:
+    LSUIElement: true
+
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

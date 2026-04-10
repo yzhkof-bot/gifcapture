@@ -1,0 +1,31 @@
+{
+  "name": "gifcapture",
+  "version": "0.1.0",
+  "description": "Cross-platform screenshot and GIF capture tool",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "tsc && npm run copy-assets && electron .",
+    "build": "tsc && npm run copy-assets",
+    "copy-assets": "cp src/overlay/renderer/index.html dist/overlay/renderer/index.html && mkdir -p dist/preview/renderer && cp src/preview/renderer/index.html dist/preview/renderer/index.html",
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "release": "bash scripts/release.sh"
+  },
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^13.0.0",
+    "gif-encoder-2": "^1.0.5",
+    "screenshot-desktop": "^1.15.0",
+    "sharp": "^0.33.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "typescript": "^5.7.0"
+  }
+}
